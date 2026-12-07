@@ -64,4 +64,21 @@ describe("SCRUM-328 dashboard team-filter recovery", () => {
     expect(mocks.getTeams).toHaveBeenCalledTimes(2);
     expect(mocks.getMatches).toHaveBeenCalledWith(1, expect.objectContaining({ teamId: "42" }));
   });
+
+  it("rejects malformed team records and lets the user retry", async () => {
+    mocks.getTeams
+      .mockResolvedValueOnce([null])
+      .mockResolvedValueOnce(teams);
+    renderDashboard();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Team filters are temporarily unavailable.");
+    expect(screen.getByRole("alert")).toHaveTextContent("The team list response was invalid.");
+    expect(screen.getByLabelText("Team")).toBeDisabled();
+
+    await userEvent.click(screen.getByRole("button", { name: "Retry team filters" }));
+
+    expect(await screen.findByRole("option", { name: "Cincinnati Bengals" })).toBeVisible();
+    await waitFor(() => expect(screen.getByLabelText("Team")).toBeEnabled());
+    expect(mocks.getTeams).toHaveBeenCalledTimes(2);
+  });
 });

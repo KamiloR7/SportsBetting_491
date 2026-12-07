@@ -257,7 +257,12 @@ function Dashboard() {
     async function loadTeams() {
       try {
         const items = await getTeams();
-        if (!Array.isArray(items)) {
+        if (!Array.isArray(items) || items.some((team) => (
+          !team
+          || !Number.isInteger(team.id)
+          || typeof team.name !== "string"
+          || !team.name.trim()
+        ))) {
           throw new Error("The team list response was invalid.");
         }
         if (!ignore) setTeamLoad({ teams: items, loading: false, error: "" });
