@@ -254,9 +254,10 @@ function Dashboard() {
 
   useEffect(() => {
     let ignore = false;
+    const controller = new AbortController();
     async function loadTeams() {
       try {
-        const items = await getTeams();
+        const items = await getTeams({ signal: controller.signal });
         if (!Array.isArray(items) || items.some((team) => (
           !team
           || !Number.isInteger(team.id)
@@ -278,7 +279,10 @@ function Dashboard() {
     }
 
     loadTeams();
-    return () => { ignore = true; };
+    return () => {
+      ignore = true;
+      controller.abort();
+    };
   }, [teamRetryCount]);
   const selectedSportOption = getSportOption(searchParams.get("league") || DEFAULT_SPORT);
   const sportTeams = teamLoad.teams.filter((team) => team.sport?.slug === selectedSportOption.key);

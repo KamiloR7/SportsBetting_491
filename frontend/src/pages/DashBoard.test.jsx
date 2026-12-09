@@ -44,6 +44,19 @@ describe("SCRUM-328 dashboard team-filter recovery", () => {
     expect(screen.getByLabelText("Team")).toBeEnabled();
   });
 
+  it("cancels the team lookup when the dashboard unmounts", () => {
+    mocks.getTeams.mockReturnValue(new Promise(() => {}));
+    const { unmount } = renderDashboard();
+    const [{ signal }] = mocks.getTeams.mock.calls[0];
+
+    expect(signal).toBeInstanceOf(AbortSignal);
+    expect(signal.aborted).toBe(false);
+
+    unmount();
+
+    expect(signal.aborted).toBe(true);
+  });
+
   it("explains a failed lookup and retries without disabling other match filters", async () => {
     mocks.getTeams
       .mockRejectedValueOnce(new Error("Backend unavailable"))
