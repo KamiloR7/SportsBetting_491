@@ -266,6 +266,9 @@ function Dashboard() {
         ))) {
           throw new Error("The team list response was invalid.");
         }
+        if (new Set(items.map((team) => team.id)).size !== items.length) {
+          throw new Error("The team list response contained duplicate IDs.");
+        }
         if (!ignore) setTeamLoad({ teams: items, loading: false, error: "" });
       } catch (error) {
         if (!ignore) {

@@ -94,4 +94,23 @@ describe("SCRUM-328 dashboard team-filter recovery", () => {
     await waitFor(() => expect(screen.getByLabelText("Team")).toBeEnabled());
     expect(mocks.getTeams).toHaveBeenCalledTimes(2);
   });
+
+  it("rejects duplicate team IDs and recovers on retry", async () => {
+    mocks.getTeams
+      .mockResolvedValueOnce([
+        teams[0],
+        { id: teams[0].id, name: "Duplicate team", sport: { slug: "football" } },
+      ])
+      .mockResolvedValueOnce(teams);
+    renderDashboard();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("The team list response contained duplicate IDs.");
+    expect(screen.getByLabelText("Team")).toBeDisabled();
+
+    await userEvent.click(screen.getByRole("button", { name: "Retry team filters" }));
+
+    expect(await screen.findByRole("option", { name: "Cincinnati Bengals" })).toBeVisible();
+    await waitFor(() => expect(screen.getByLabelText("Team")).toBeEnabled());
+    expect(mocks.getTeams).toHaveBeenCalledTimes(2);
+  });
 });
