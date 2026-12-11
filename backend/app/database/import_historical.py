@@ -66,6 +66,8 @@ def configured_engine(args):
             raise ValueError
     except Exception:
         raise ValueError("Database target refused: use an explicitly selected local sportsbetting_import_* database without URL query overrides") from None
+    if url.drivername == "postgresql":
+        url = url.set(drivername="postgresql+psycopg2")
     return create_engine(url, hide_parameters=True)
 
 
