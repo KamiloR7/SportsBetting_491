@@ -255,3 +255,29 @@ def test_other_sport_outcome_regression(tmp_path, capsys, sport, home, away, out
     args = arguments(tmp_path, [record(sport, home_score=home, away_score=away, outcome=outcome)], sport)
     assert cli.main(args + ["--dry-run"]) == (0 if accepted else 1)
     assert json.loads(capsys.readouterr().out)["records_rejected"] == (0 if accepted else 1)
+
+
+def test_plain_postgresql_url_uses_psycopg2_driver(monkeypatch):
+    seen = {}
+    monkeypatch.setenv(
+        "HISTORICAL_IMPORT_DATABASE_URL",
+        "postgresql://user:secret@localhost/sportsbetting_import_test",
+    )
+    monkeypatch.setattr(
+        cli, "create_engine", lambda url, **kwargs: seen.setdefault("url", url)
+    )
+    args = cli.parser().parse_args(
+        [
+            "--input",
+            "x.json",
+            "--sport",
+            "NFL",
+            "--format",
+            "json",
+            "--database-name",
+            "sportsbetting_import_test",
+            "--allow-write",
+        ]
+    )
+    cli.configured_engine(args)
+    assert seen["url"].drivername == "postgresql+psycopg2"
