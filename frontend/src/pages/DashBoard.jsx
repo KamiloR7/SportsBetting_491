@@ -244,18 +244,53 @@ function PredictionHistory() {
 
 function Dashboard() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const [teams, setTeams] = useState([]);
+  const [teamLoad, setTeamLoad] = useState({ teams: [], loading: true, error: "" });
+  const [teamRetryCount, setTeamRetryCount] = useState(0);
+
+  function retryTeams() {
+    setTeamLoad({ teams: [], loading: true, error: "" });
+    setTeamRetryCount((count) => count + 1);
+  }
+
   useEffect(() => {
     let ignore = false;
-    getTeams().then((items) => {
-      if (!ignore) setTeams(items);
-    }).catch(() => {
-      if (!ignore) setTeams([]);
-    });
-    return () => { ignore = true; };
-  }, []);
+    const controller = new AbortController();
+    async function loadTeams() {
+      try {
+        const items = await getTeams({ signal: controller.signal });
+        if (!Array.isArray(items) || items.some((team) => (
+          !team
+          || !Number.isInteger(team.id)
+          || typeof team.name !== "string"
+          || !team.name.trim()
+        ))) {
+          throw new Error("The team list response was invalid.");
+        }
+        if (new Set(items.map((team) => team.id)).size !== items.length) {
+          throw new Error("The team list response contained duplicate IDs.");
+        }
+        if (!ignore) setTeamLoad({ teams: items, loading: false, error: "" });
+      } catch (error) {
+        if (!ignore) {
+          setTeamLoad({
+            teams: [],
+            loading: false,
+            error: error.message || "Team filters are temporarily unavailable.",
+          });
+        }
+      }
+    }
+
+    loadTeams();
+    return () => {
+      ignore = true;
+      controller.abort();
+    };
+  }, [teamRetryCount]);
   const selectedSportOption = getSportOption(searchParams.get("league") || DEFAULT_SPORT);
-  const sportTeams = teams.filter((team) => team.sport?.slug === selectedSportOption.key);
+  const sportTeams = teamLoad.teams.filter((team) => team.sport?.slug === selectedSportOption.key);
+  const selectedTeamId = searchParams.get("team_id") || "";
+  const selectedTeamMissing = selectedTeamId && !sportTeams.some((team) => String(team.id) === selectedTeamId);
   const requestedStatus = searchParams.get("status");
   const selectedStatus = MATCH_STATUSES.some((item) => item.value === requestedStatus)
     ? requestedStatus
@@ -315,10 +350,13 @@ function Dashboard() {
       </div></div></div>
       <div className="match-filters" role="group" aria-label="Additional match filters">
         <label htmlFor="match-team">Team</label>
-        <select id="match-team" value={searchParams.get("team_id") || ""} onChange={(event) => updateSelection("team_id", event.target.value)}>
+        <select id="match-team" value={selectedTeamId} disabled={teamLoad.loading || Boolean(teamLoad.error)} aria-describedby={teamLoad.loading ? "team-filter-loading" : teamLoad.error ? "team-filter-error" : undefined} onChange={(event) => updateSelection("team_id", event.target.value)}>
           <option value="">All teams</option>
+          {selectedTeamMissing && <option value={selectedTeamId}>{teamLoad.error ? "Previously selected team (details unavailable)" : "Previously selected team (loading)"}</option>}
           {sportTeams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
         </select>
+        {teamLoad.loading && <span id="team-filter-loading" role="status">Loading team filters…</span>}
+        {teamLoad.error && <div className="request-error team-filter-error"><p id="team-filter-error" role="alert">Team filters are temporarily unavailable. {teamLoad.error}</p><button type="button" onClick={retryTeams}>Retry team filters</button></div>}
         <label htmlFor="match-date">Date</label>
         <input id="match-date" type="date" value={searchParams.get("date") || ""} onChange={(event) => updateSelection("date", event.target.value)} />
         {(searchParams.has("team_id") || searchParams.has("date")) && <button className="clear-match-filters" type="button" onClick={() => { const next = new URLSearchParams(searchParams); next.delete("team_id"); next.delete("date"); next.delete("offset"); setSearchParams(next); }}>Clear filters</button>}
